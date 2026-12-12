@@ -9,5 +9,3 @@ RUN make -f Prebuild.mk UPDATE_LOCK_FILE
 RUN make -f Prebuild.mk INSTALL_DEPS
 
 WORKDIR /src/iccqr/iccqr
-
-CMD ["make", "SERVE"]
