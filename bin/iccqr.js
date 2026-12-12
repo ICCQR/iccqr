@@ -84,7 +84,8 @@ async function read(args, o, log) {
 async function info(args, o, log) {
   if (args.length !== 1) throw new UsageError('info needs one profile file or link.');
   const arg = args[0];
-  if (fs.existsSync(arg)) {
+  const isLink = !!iccqr.payloadOf(arg) || /^https?:\/\//i.test(arg) || arg.includes('#');
+  if (fs.existsSync(arg) || !isLink) {
     const p = readProfileFile(arg);
     log(`${arg}${p.desc ? `: "${p.desc}"` : ''}${p.date ? `, created ${iccqr.formatDate(p.date)}` : ''}`);
     log(table(iccqr.summarize(p)));
