@@ -70,6 +70,7 @@ async function make(args, o, log) {
   log(`QR version ${m.qr.version}, ${m.qr.modules}×${m.qr.modules} modules, level ${m.qr.ecc}, ${m.dataBytes} bytes of data`);
   log(`Match to file: ${m.match < 0.0005 ? 'exact' : `${m.match.toFixed(2)} 8-bit steps at most`}`);
   if (profile.hasLUT) log('Note: this profile also has LUT tables. The marker carries its matrix/shaper part.');
+  if (profile.hasHDR) log('Note: this profile also has HDR/color-management tags (cicp/MHC2), which a marker doesn’t carry.');
 }
 
 async function read(args, o, log) {
@@ -90,6 +91,7 @@ async function info(args, o, log) {
     log(`${arg}${p.desc ? `: "${p.desc}"` : ''}${p.date ? `, created ${iccqr.formatDate(p.date)}` : ''}`);
     log(table(iccqr.summarize(p)));
     if (p.hasLUT) log('  (also has LUT tables, which a marker doesn’t carry)');
+    if (p.hasHDR) log('  (also has HDR/color-management tags, which a marker doesn’t carry)');
   } else {
     const r = await iccqr.readMarker(arg);
     log(`Marker: calibrated ${r.date}${r.record.desc ? `, "${r.record.desc}"` : ''}`);

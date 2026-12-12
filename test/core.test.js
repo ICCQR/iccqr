@@ -213,3 +213,18 @@ test('rejects truncated strings, invalid sampled curves, and out-of-range dates'
   assert.equal(ICCQR.evalCurve(p1, 0.5), 0);
   assert.ok(Number.isFinite(ICCQR.evalCurve(p2, 0.5)));
 });
+
+test('computes gamut coverage and detects HDR tags', () => {
+  const srgb = ICCQR.parseICC(ab(fs.readFileSync(path.join(__dirname, 'profiles', 'littlecms-srgb.icc'))));
+  const covSrgb = ICCQR.gamutCoverage(ICCQR.chromaticities(srgb));
+  assert.ok(covSrgb.sRGB > 0.99 && covSrgb.sRGB <= 1, `sRGB coverage ${covSrgb.sRGB}`);
+  assert.ok(covSrgb.P3 < 0.85, `sRGB should not cover all of P3 (${covSrgb.P3})`);
+
+  const ex = ICCQR.parseICC(ab(ICCQR.exampleICC()));
+  const covEx = ICCQR.gamutCoverage(ICCQR.chromaticities(ex));
+  assert.ok(covEx.sRGB > 0.99 && covEx.P3 > 0.95);
+  assert.equal(ex.hasHDR, false);
+
+  const withCicp = withXYZTag(ICCQR.exampleICC(), 'cicp', [0, 0, 0]);
+  assert.equal(ICCQR.parseICC(ab(withCicp)).hasHDR, true);
+});

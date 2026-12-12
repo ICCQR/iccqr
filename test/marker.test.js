@@ -113,6 +113,7 @@ test('summarize: rows for people', async () => {
   assert.equal(rows['White luminance'], '119.6 cd/m²');
   assert.equal(rows['Black level'], '0.13 cd/m²');
   assert.equal(rows['Contrast ratio'], '923:1');
+  assert.match(rows['Gamut coverage'], /^\d+% sRGB · \d+% P3 · \d+% Adobe RGB$/);
   assert.equal(rows['ICC version'], '2.4');
   assert.equal(Object.fromEntries(iccqr.summarize(iccqr.parseICC(srgb.buffer.slice(srgb.byteOffset, srgb.byteOffset + srgb.length))))['Black level'], 'not recorded');
 });
