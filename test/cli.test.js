@@ -68,6 +68,9 @@ test('errors: exit 1 with a message, usage mistakes exit 2', () => {
   const missing = run(['make', 'nope.icc']);
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /^iccqr: Can’t read nope\.icc: no such file$/m);
+  const missingInfo = run(['info', 'nope.icc']);
+  assert.equal(missingInfo.status, 1);
+  assert.match(missingInfo.stderr, /^iccqr: Can’t read nope\.icc: no such file$/m);
   const bad = run(['read', 'https://iccqr.github.io/#AAAAAAAAAAAA']);
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /damaged or incomplete/);

@@ -168,3 +168,63 @@ test('decoders that predate the black point still read the rest of the marker', 
   assert.deepEqual(seen.wtpt, record.wtpt);
   assert.equal(seen.bkpt, undefined);
 });
+
+test('rejects non-display device classes and unknown vcgt layouts', () => {
+  const bytes = Uint8Array.from(ICCQR.exampleICC());
+  [...'prtr'].forEach((c, i) => { bytes[12 + i] = c.charCodeAt(0); });
+  assert.throws(() => ICCQR.parseICC(ab(bytes)), /Only display profiles/);
+
+  const badVcgt = Uint8Array.from(ICCQR.exampleICC());
+  const dv = new DataView(badVcgt.buffer);
+  for (let i = 0; i < dv.getUint32(128); i++) {
+    const e = 132 + i * 12;
+    if (String.fromCharCode(...badVcgt.slice(e, e + 4)) === 'vcgt') {
+      dv.setUint32(dv.getUint32(e + 4) + 8, 2);
+      break;
+    }
+  }
+  assert.throws(() => ICCQR.parseICC(ab(badVcgt)), /video card curves/);
+});
+
+test('rejects truncated strings, invalid sampled curves, and out-of-range dates', () => {
+  const rec = ICCQR.compact(ICCQR.parseICC(ab(ICCQR.exampleICC())), { note: 'Brightness 35' });
+  // Truncating inside the note string must fail rather than returning a partial string.
+  const noBkpt = ICCQR.pack({ ...rec, bkpt: undefined });
+  assert.throws(() => ICCQR.unpack(noBkpt.slice(0, -3)), /cut short/);
+
+  // A sampled curve with fewer than 2 points is rejected cleanly.
+  const badCurve = Uint8Array.from(noBkpt);
+  // Find the first sampled curve marker: kind=3, K=33, outN=1024 (0x04, 0x00)
+  let idx = -1;
+  for (let i = 0; i < badCurve.length - 4; i++) {
+    if (badCurve[i] === 3 && badCurve[i + 1] === 33 && badCurve[i + 2] === 4 && badCurve[i + 3] === 0) { idx = i; break; }
+  }
+  assert.ok(idx > 0);
+  badCurve[idx + 1] = 1;
+  assert.throws(() => ICCQR.unpack(badCurve), /Bad curve/);
+
+  // Years outside 2000-2255 must not silently wrap modulo 256.
+  assert.throws(() => ICCQR.pack({ ...rec, date: { y: 1998, mo: 6, d: 1, h: 0, mi: 0 } }), /between 2000 and 2255/);
+  assert.throws(() => ICCQR.pack({ ...rec, date: { y: 2256, mo: 1, d: 1, h: 0, mi: 0 } }), /between 2000 and 2255/);
+
+  // Parametric type 1/2 with a === 0 must not produce NaN.
+  const p1 = { kind: 'para', type: 1, params: [Math.round(2.2 * 65536), 0, 0] };
+  const p2 = { kind: 'para', type: 2, params: [Math.round(2.2 * 65536), 0, 0, 6554] };
+  assert.equal(ICCQR.evalCurve(p1, 0.5), 0);
+  assert.ok(Number.isFinite(ICCQR.evalCurve(p2, 0.5)));
+});
+
+test('computes gamut coverage and detects HDR tags', () => {
+  const srgb = ICCQR.parseICC(ab(fs.readFileSync(path.join(__dirname, 'profiles', 'littlecms-srgb.icc'))));
+  const covSrgb = ICCQR.gamutCoverage(ICCQR.chromaticities(srgb));
+  assert.ok(covSrgb.sRGB > 0.99 && covSrgb.sRGB <= 1, `sRGB coverage ${covSrgb.sRGB}`);
+  assert.ok(covSrgb.P3 < 0.85, `sRGB should not cover all of P3 (${covSrgb.P3})`);
+
+  const ex = ICCQR.parseICC(ab(ICCQR.exampleICC()));
+  const covEx = ICCQR.gamutCoverage(ICCQR.chromaticities(ex));
+  assert.ok(covEx.sRGB > 0.99 && covEx.P3 > 0.95);
+  assert.equal(ex.hasHDR, false);
+
+  const withCicp = withXYZTag(ICCQR.exampleICC(), 'cicp', [0, 0, 0]);
+  assert.equal(ICCQR.parseICC(ab(withCicp)).hasHDR, true);
+});

@@ -73,13 +73,27 @@ test('makeMarker: bad options get messages for people', async () => {
     [{ samples: 1 }, /Curve detail/],
     [{ moduleMm: 0 }, /module size/],
     [{ base: 'not a url' }, /isn’t a valid web address/],
+    [{ base: 'javascript:alert(1)' }, /isn’t a valid web address/],
+    [{ base: 'data:text/html,hi' }, /isn’t a valid web address/],
     [{ date: '8 Nov 2026' }, /YYYY-MM-DD/],
     [{ date: '2026-13-01' }, /isn’t a valid date/],
+    [{ date: '2026-02-31' }, /isn’t a valid date/],
     [{ date: '1999-12-31' }, /between 2000 and 2255/],
     [{ base: 'https://example.org/' + 'x'.repeat(2400) }, /more data than one QR code holds/],
   ];
   for (const [options, message] of cases) await assert.rejects(iccqr.makeMarker(example, options), message, JSON.stringify(options).slice(0, 60));
   await assert.rejects(iccqr.makeMarker(new Uint8Array(200)), /not an ICC profile/);
+
+  // Fallback dates from older profiles (pre-2000) are also rejected cleanly.
+  const oldProfile = { ...iccqr.parseICC(example.buffer), date: { y: 1998, mo: 5, d: 1, h: 0, mi: 0 } };
+  await assert.rejects(iccqr.makeMarker(oldProfile), /between 2000 and 2255/);
+});
+
+test('makeMarker: undated markers still render a visible label in SVG', async () => {
+  const m = await iccqr.makeMarker(example, { date: null });
+  assert.equal(m.date, 'undated');
+  assert.match(m.svg, />undated<\/text>/);
+  assert.equal(scanSVG(m.svg), m.url);
 });
 
 test('readMarker: accepts a link, a bare payload, or a link with spaces and escapes', async () => {
@@ -99,6 +113,7 @@ test('summarize: rows for people', async () => {
   assert.equal(rows['White luminance'], '119.6 cd/m²');
   assert.equal(rows['Black level'], '0.13 cd/m²');
   assert.equal(rows['Contrast ratio'], '923:1');
+  assert.match(rows['Gamut coverage'], /^\d+% sRGB · \d+% P3 · \d+% Adobe RGB$/);
   assert.equal(rows['ICC version'], '2.4');
   assert.equal(Object.fromEntries(iccqr.summarize(iccqr.parseICC(srgb.buffer.slice(srgb.byteOffset, srgb.byteOffset + srgb.length))))['Black level'], 'not recorded');
 });

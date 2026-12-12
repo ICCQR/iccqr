@@ -1,10 +1,10 @@
 # iccqr
 
+**Live web app: [https://iccqr.github.io/](https://iccqr.github.io/)**
+
 Turn a display's ICC profile into a printable QR code, a *calibration marker*, and stick it on the display it belongs to. Scanning the marker opens a link that holds the calibration. This package turns that link back into the `.icc` file.
 
 When you recalibrate, print a new marker and stick it on top of the old one. The newest calibration is always the one you can scan.
-
-This is the library and command-line tool behind **https://iccqr.github.io/**.
 
 ## Command line
 
@@ -72,7 +72,7 @@ Options: `note`, `name`, `date` (`"YYYY-MM-DD"`, a `Date`, or the profile's date
 
 **`summarize(record)`** returns `[label, value]` rows describing a marker record or a parsed profile.
 
-The codec underneath is exported too: `parseICC`, `compact`, `encode`, `decode`, `buildICC`, `pack`, `unpack`, `blackLevel`, `chromaticities` and more. [FORMAT.md](FORMAT.md) describes the marker format byte by byte.
+The codec underneath is exported too: `parseICC`, `compact`, `encode`, `decode`, `buildICC`, `pack`, `unpack`, `blackLevel`, `chromaticities`, `gamutCoverage` and more. [FORMAT.md](FORMAT.md) describes the marker format byte by byte.
 
 ### In the browser
 
